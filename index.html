@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="MemoPet — 赛博萌系英语单词记忆卡片" />
+  <title>MemoPet · Cyber-Cute 单词宠物</title>
+  <style>
+    /* ============================================================
+       MemoPet — Cyber-Cute 赛博萌系 视觉系统
+       纯原生 CSS3 · 零外部依赖 · 全站 CSS 变量驱动
+       ============================================================ */
+
+    /* ---------- 全局 CSS 变量（白皮书强制定义，不可篡改） ---------- */
+    :root {
+      /* 颜色系统 */
+      --bg-space: radial-gradient(circle at 50% 30%, #1e1e3f 0%, #0b0c10 100%);
+      --glass-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --text-main: #ffffff;
+      --text-sub: #a0a0b5;
+
+      /* 状态色 */
+      --status-new: #00e5ff;
+      --status-warn: #ffc107;
+      --status-danger: #ff007f;
+
+      /* 圆角 */
+      --radius-lg: 24px;
+      --radius-md: 16px;
+    }
+
+    /* ---------- 基础重置 ---------- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui,
+        -apple-system, sans-serif;
+      background: var(--bg-space);
+      background-attachment: fixed;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* ---------- 应用容器：左右分栏布局 ---------- */
+    #app-container {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 32px 20px;
+      min-height: 100vh;
+    }
+
+    /* ---------- 左侧主舞台（占宽 65%） ---------- */
+    #left-stage {
+      flex: 1 1 65%;
+      min-width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ---------- 右侧边栏（占宽 35%） ---------- */
+    #right-sidebar {
+      flex: 1 1 35%;
+      min-width: 240px;
+      align-self: flex-start;
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .sidebar-title {
+      font-size: 18px;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+      color: var(--text-main);
+    }
+
+    .sidebar-empty {
+      color: var(--text-sub);
+      font-size: 14px;
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    /* ---------- 宠物助手区 ---------- */
+    #pet-assistant-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 22px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    #pet-avatar {
+      flex: 0 0 auto;
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      line-height: 1;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--glass-border);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      animation: petBounce 2.4s ease-in-out infinite;
+    }
+
+    #pet-dialogue {
+      flex: 1 1 auto;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-main);
+      position: relative;
+    }
+
+    #pet-dialogue::before {
+      content: "";
+      position: absolute;
+      left: -10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 6px solid transparent;
+      border-right-color: var(--glass-border);
+    }
+
+    /* ---------- 闪卡区（3D 翻转物理） ---------- */
+    #flashcard-container {
+      /* 3D 翻转：卡片父容器开启 perspective */
+      perspective: 1000px;
+      cursor: pointer;
+      min-height: 320px;
+      user-select: none;
+    }
+
+    #flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 320px;
+      /* 卡片本体 */
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+    }
+
+    #flashcard-inner.flipped {
+      transform: rotateY(180deg);
+    }
+
+    /* 正面 / 背面共同样式 */
+    #card-front,
+    #card-back {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 32px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      /* 背面隐藏 */
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    #card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 单词徽章 */
+    #word-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      transition: all 0.3s ease;
+    }
+
+    /* 英文单词 */
+    #word-en {
+      font-size: clamp(40px, 7vw, 64px);
+      font-weight: 800;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--text-main);
+      text-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+    }
+
+    /* 音标 */
+    #word-phonetic {
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--text-sub);
+      letter-spacing: 1px;
+    }
+
+    /* 发音喇叭按钮 */
+    #btn-pronounce {
+      margin-top: 4px;
+      width: 52px;
+      height: 52px;
+      font-size: 24px;
+      line-height: 1;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #btn-pronounce:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* 中文释义 */
+    #word-zh {
+      font-size: clamp(28px, 5vw, 40px);
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* 例句 */
+    #word-example {
+      font-size: 16px;
+      line-height: 1.7;
+      color: var(--text-sub);
+      text-align: center;
+      max-width: 90%;
+    }
+
+    /* ---------- 操作控制台 ---------- */
+    #action-bar {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1 1 auto;
+      min-width: 110px;
+      padding: 16px 20px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    /* Q弹果冻点击 */
+    .btn:active {
+      transform: scale(0.92);
+    }
+
+    .btn-danger {
+      border-color: var(--status-danger);
+    }
+    .btn-danger:hover {
+      background: rgba(255, 0, 127, 0.2);
+      box-shadow: 0 0 18px rgba(255, 0, 127, 0.4);
+    }
+
+    .btn-warn {
+      border-color: var(--status-warn);
+    }
+    .btn-warn:hover {
+      background: rgba(255, 193, 7, 0.2);
+      box-shadow: 0 0 18px rgba(255, 193, 7, 0.4);
+    }
+
+    .btn-success {
+      border-color: var(--status-new);
+    }
+    .btn-success:hover {
+      background: rgba(0, 229, 255, 0.2);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.4);
+    }
+
+    .btn-ghost {
+      border-color: var(--glass-border);
+    }
+
+    /* ---------- 钉子户排行榜 ---------- */
+    #stubborn-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stubborn-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .stubborn-item:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .stubborn-item:active {
+      transform: scale(0.95);
+    }
+
+    .stubborn-word {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .stubborn-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stubborn-count {
+      font-size: 13px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    /* ---------- 导入按钮（悬浮角落） ---------- */
+    #btn-open-import {
+      position: fixed;
+      right: 28px;
+      bottom: 28px;
+      width: 60px;
+      height: 60px;
+      font-size: 26px;
+      line-height: 1;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-main);
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.2s ease;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #btn-open-import:hover {
+      box-shadow: 0 8px 30px rgba(0, 229, 255, 0.4);
+    }
+
+    #btn-open-import:active {
+      transform: scale(0.92);
+    }
+
+    /* ---------- 导入弹窗 ---------- */
+    #import-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .modal-panel {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      padding: 28px;
+      border-radius: var(--radius-lg);
+      background: rgba(30, 30, 63, 0.9);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      z-index: 1;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      margin-bottom: 10px;
+      color: var(--text-main);
+    }
+
+    .modal-tip {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-sub);
+      margin-bottom: 16px;
+    }
+
+    .modal-tip code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--status-new);
+    }
+
+    #import-textarea {
+      width: 100%;
+      resize: vertical;
+      padding: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-family: inherit;
+      outline: none;
+    }
+
+    #import-textarea:focus {
+      border-color: var(--status-new);
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+    }
+
+    #import-textarea::placeholder {
+      color: var(--text-sub);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+      justify-content: flex-end;
+    }
+
+    /* ---------- 通关画面 ---------- */
+    #victory-screen {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      min-height: 320px;
+      padding: 32px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      text-align: center;
+    }
+
+    .victory-emoji {
+      font-size: 72px;
+      animation: petBounce 1.8s ease-in-out infinite;
+    }
+
+    .victory-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 2px;
+    }
+
+    .victory-sub {
+      font-size: 15px;
+      color: var(--text-sub);
+    }
+
+    /* ---------- 通用工具类 ---------- */
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------- 状态色修饰类（JS 动态切换徽章） ---------- */
+    .badge-new {
+      color: #041018;
+      background: var(--status-new);
+      border-color: var(--status-new);
+    }
+
+    .badge-warn {
+      color: #1a1300;
+      background: var(--status-warn);
+      border-color: var(--status-warn);
+    }
+
+    .badge-danger {
+      color: #ffffff;
+      background: var(--status-danger);
+      border-color: var(--status-danger);
+      animation: dangerPulse 1.2s ease-in-out infinite;
+    }
+
+    /* 边框常亮（警告档） */
+    .border-warn {
+      border-color: var(--status-warn) !important;
+      box-shadow: 0 0 14px rgba(255, 193, 7, 0.4);
+    }
+
+    /* ---------- 关键帧动画 ---------- */
+
+    /* 宠物弹跳 */
+    @keyframes petBounce {
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-8px);
+      }
+    }
+
+    /* 脉冲光效（遗忘次数 >= 5） */
+    @keyframes dangerPulse {
+      0% {
+        box-shadow: 0 0 10px rgba(255, 0, 127, 0.4);
+      }
+      50% {
+        box-shadow: 0 0 25px rgba(255, 0, 127, 0.8);
+      }
+      100% {
+        box-shadow: 0 0 10px rgba(255, 0, 127, 0.4);
+      }
+    }
+
+    /* ---------- 响应式 ---------- */
+    @media (max-width: 720px) {
+      #left-stage,
+      #right-sidebar {
+        flex: 1 1 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 全局应用容器 -->
+  <div id="app-container">
+
+    <!-- 左侧主舞台 -->
+    <main id="left-stage">
+
+      <!-- 宠物助手区 -->
+      <div id="pet-assistant-box">
+        <div id="pet-avatar" aria-hidden="true">🤖</div>
+        <div id="pet-dialogue">新面孔！看一眼就秒杀它吧~</div>
+      </div>
+
+      <!-- 闪卡区 -->
+      <div id="flashcard-container">
+        <div id="flashcard-inner">
+          <!-- 卡片正面 -->
+          <div id="card-front">
+            <span id="word-badge">初次见面 ✨</span>
+            <h1 id="word-en">HELLO</h1>
+            <h3 id="word-phonetic">/həˈloʊ/</h3>
+            <button id="btn-pronounce" type="button" title="朗读发音" aria-label="朗读发音">🔊</button>
+          </div>
+          <!-- 卡片背面 -->
+          <div id="card-back">
+            <h2 id="word-zh">你好</h2>
+            <p id="word-example">Hello! Nice to meet you. — 你好！很高兴认识你。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作控制台 -->
+      <div id="action-bar">
+        <button id="btn-forget" type="button" class="btn btn-danger">❌ 没记住</button>
+        <button id="btn-blur" type="button" class="btn btn-warn">🤔 模糊</button>
+        <button id="btn-master" type="button" class="btn btn-success">✅ 斩杀</button>
+      </div>
+
+    </main>
+
+    <!-- 右侧边栏 -->
+    <aside id="right-sidebar">
+      <h2 class="sidebar-title">死活记不住 Top 10</h2>
+      <ul id="stubborn-list"></ul>
+      <p id="sidebar-empty" class="sidebar-empty hidden">暂无钉子户，继续加油 💪</p>
+    </aside>
+
+    <!-- 导入按钮 -->
+    <button id="btn-open-import" type="button" title="批量导入单词" aria-label="批量导入单词">📥</button>
+
+    <!-- 导入弹窗 -->
+    <div id="import-modal" class="hidden">
+      <div class="modal-mask"></div>
+      <div class="modal-panel">
+        <h3 class="modal-title">批量导入单词</h3>
+        <p class="modal-tip">每行一个单词，格式：<code>英文单词 释义</code>（可用空格、Tab 或 - — : ： 分隔）</p>
+        <textarea id="import-textarea" rows="8" placeholder="apple 苹果&#10;banana 香蕉&#10;cat - 猫"></textarea>
+        <div class="modal-actions">
+          <button id="btn-cancel-import" type="button" class="btn btn-ghost">取消</button>
+          <button id="btn-submit-import" type="button" class="btn btn-success">导入</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /* ============================================================
+       MemoPet — Cyber-Cute 赛博萌系 单词宠物
+       纯原生 ES6+ JavaScript · 零外部依赖 · 全量闭环实现
+       ============================================================ */
+
+    "use strict";
+
+    /* ============================================================
+       一、常量与全局状态
+       ============================================================ */
+
+    // localStorage 键名（白皮书强制）
+    const STORAGE_KEY = "memo_pet_core_v1";
+
+    // 初始 Mock 数据（冷启动注入，至少 5 个词，其中至少 2 个 forgetCount >= 4）
+    const MOCK_WORDS = [
+      {
+        id: "mock_abandon",
+        en: "abandon",
+        phonetic: "/əˈbændən/",
+        zh: "放弃；抛弃",
+        example: "Don't abandon your dream. — 不要放弃你的梦想。",
+        seenCount: 6,
+        forgetCount: 6,
+        isMastered: false,
+      },
+      {
+        id: "mock_ubiquitous",
+        en: "ubiquitous",
+        phonetic: "/juːˈbɪkwɪtəs/",
+        zh: "无处不在的",
+        example: "Smartphones are ubiquitous nowadays. — 如今智能手机无处不在。",
+        seenCount: 5,
+        forgetCount: 5,
+        isMastered: false,
+      },
+      {
+        id: "mock_serendipity",
+        en: "serendipity",
+        phonetic: "/ˌserənˈdɪpəti/",
+        zh: "意外发现珍奇事物的运气",
+        example: "Finding this cafe was pure serendipity. — 找到这家咖啡馆纯属意外之喜。",
+        seenCount: 2,
+        forgetCount: 1,
+        isMastered: false,
+      },
+      {
+        id: "mock_ephemeral",
+        en: "ephemeral",
+        phonetic: "/ɪˈfemərəl/",
+        zh: "短暂的；转瞬即逝的",
+        example: "Fame is ephemeral. — 名声是短暂的。",
+        seenCount: 1,
+        forgetCount: 0,
+        isMastered: false,
+      },
+      {
+        id: "mock_resilient",
+        en: "resilient",
+        phonetic: "/rɪˈzɪliənt/",
+        zh: "有韧性的；适应力强的",
+        example: "Children are remarkably resilient. — 孩子的适应力非常强。",
+        seenCount: 1,
+        forgetCount: 0,
+        isMastered: false,
+      },
+    ];
+
+    // 全局应用状态（内存中的活数据）
+    let state = {
+      preferences: {
+        autoPronounce: true,
+        sfxEnabled: true,
+      },
+      words: [],
+    };
+
+    // 当前展示的单词对象引用，以及上一张卡片的 ID（防连抽）
+    let currentWord = null;
+    let lastWordId = null;
+
+    // AudioContext 实例（懒初始化，处理自动播放限制）
+    let audioCtx = null;
+
+    /* ============================================================
+       二、DOM 引用缓存
+       ============================================================ */
+
+    const dom = {
+      petAvatar: document.getElementById("pet-avatar"),
+      petDialogue: document.getElementById("pet-dialogue"),
+      flashcardContainer: document.getElementById("flashcard-container"),
+      flashcardInner: document.getElementById("flashcard-inner"),
+      cardFront: document.getElementById("card-front"),
+      cardBack: document.getElementById("card-back"),
+      wordBadge: document.getElementById("word-badge"),
+      wordEn: document.getElementById("word-en"),
+      wordPhonetic: document.getElementById("word-phonetic"),
+      btnPronounce: document.getElementById("btn-pronounce"),
+      wordZh: document.getElementById("word-zh"),
+      wordExample: document.getElementById("word-example"),
+      actionBar: document.getElementById("action-bar"),
+      btnForget: document.getElementById("btn-forget"),
+      btnBlur: document.getElementById("btn-blur"),
+      btnMaster: document.getElementById("btn-master"),
+      stubbornList: document.getElementById("stubborn-list"),
+      sidebarEmpty: document.getElementById("sidebar-empty"),
+      btnOpenImport: document.getElementById("btn-open-import"),
+      importModal: document.getElementById("import-modal"),
+      importTextarea: document.getElementById("import-textarea"),
+      btnSubmitImport: document.getElementById("btn-submit-import"),
+      btnCancelImport: document.getElementById("btn-cancel-import"),
+      leftStage: document.getElementById("left-stage"),
+    };
+
+    /* ============================================================
+       三、数据持久化层（localStorage）
+       ============================================================ */
+
+    /**
+     * 从 localStorage 读取数据；若为空则注入 Mock 冷启动数据。
+     * @returns {object} 完整的数据对象
+     */
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          // 防御：确保结构完整
+          if (parsed && Array.isArray(parsed.words)) {
+            state = parsed;
+            return state;
+          }
+        } catch (err) {
+          console.warn("[MemoPet] 本地数据损坏，重新初始化。", err);
+        }
+      }
+      // 冷启动：注入 Mock 数据
+      state = {
+        preferences: { autoPronounce: true, sfxEnabled: true },
+        words: MOCK_WORDS.map((w) => ({ ...w })),
+      };
+      saveData();
+      return state;
+    }
+
+    /**
+     * 将当前 state 同步写入 localStorage。
+     */
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    /**
+     * 生成唯一 ID（时间戳 + 随机数）。
+     * @returns {string} 唯一 ID
+     */
+    function generateId() {
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    }
+
+    /* ============================================================
+       四、加权随机抽词算法
+       ============================================================ */
+
+    /**
+     * 从词库中挑选下一个待展示的单词（加权随机）。
+     * 规则：
+     *   1. 筛选 isMastered === false 的词集 pool；
+     *   2. 若 pool.length > 1，剔除上一次展示的 lastWordId（防连抽）；
+     *   3. 权重 weight = 1 + forgetCount * 2；
+     *   4. 按总权重加权随机抽取。
+     * @returns {object|null} 命中的单词对象；pool 为空时返回 null
+     */
+    function pickNextWord() {
+      let pool = state.words.filter((w) => w.isMastered === false);
+
+      // 通关判定
+      if (pool.length === 0) {
+        return null;
+      }
+
+      // 防连抽：剔除上一次展示的单词（仅当池子仍非空）
+      if (pool.length > 1 && lastWordId) {
+        const filtered = pool.filter((w) => w.id !== lastWordId);
+        if (filtered.length > 0) {
+          pool = filtered;
+        }
+      }
+
+      // 权重计算
+      const weighted = pool.map((w) => ({
+        word: w,
+        weight: 1 + w.forgetCount * 2,
+      }));
+
+      // 总权重
+      const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0);
+
+      // 生成 [0, totalWeight) 的随机浮点数
+      const rand = Math.random() * totalWeight;
+
+      // 累加遍历命中
+      let currentWeightSum = 0;
+      for (const item of weighted) {
+        currentWeightSum += item.weight;
+        if (currentWeightSum > rand) {
+          return item.word;
+        }
+      }
+
+      // 浮点边界兜底：返回最后一个
+      return weighted[weighted.length - 1].word;
+    }
+
+    /* ============================================================
+       五、状态机与状态驱动 UI
+       ============================================================ */
+
+    /**
+     * 根据 forgetCount 返回对应的状态描述对象。
+     * @param {number} forgetCount 遗忘次数
+     * @returns {object} { badge, emoji, dialogue, colorVar, badgeClass, anim }
+     */
+    function resolveStatus(forgetCount) {
+      if (forgetCount >= 5) {
+        return {
+          badge: `彻底阵亡 ×${forgetCount}`,
+          emoji: "😅",
+          dialogue: "汗流浃背了，你俩是不是八字不合？这也记不住？",
+          colorVar: "--status-danger",
+          badgeClass: "badge-danger",
+          anim: "dangerPulse",
+        };
+      }
+      if (forgetCount >= 3) {
+        return {
+          badge: `警告: 已忘 ${forgetCount} 次`,
+          emoji: "🤨",
+          dialogue: "喂，这个词你已经看错好几次了哦，集中注意力！",
+          colorVar: "--status-warn",
+          badgeClass: "badge-warn",
+          anim: "border-warn",
+        };
+      }
+      if (forgetCount >= 1) {
+        return {
+          badge: `第 ${forgetCount} 次相遇`,
+          emoji: "🧐",
+          dialogue: "有点印象了吧？努力在脑海里搜索一下！",
+          colorVar: "--status-new",
+          badgeClass: "badge-new",
+          anim: "none",
+        };
+      }
+      return {
+        badge: "初次见面 ✨",
+        emoji: "🤖",
+        dialogue: "新面孔！看一眼就秒杀它吧~",
+        colorVar: "--status-new",
+        badgeClass: "badge-new",
+        anim: "none",
+      };
+    }
+
+    /**
+     * 将某个单词渲染到闪卡正面（含徽章、助手文案、状态色）。
+     * @param {object} word 单词对象
+     */
+    function renderCard(word) {
+      const status = resolveStatus(word.forgetCount);
+
+      // 徽章文案 + 状态色类
+      dom.wordBadge.textContent = status.badge;
+      dom.wordBadge.className = status.badgeClass;
+
+      // 宠物助手 Emoji + 傲娇吐槽
+      dom.petAvatar.textContent = status.emoji;
+      dom.petDialogue.textContent = status.dialogue;
+
+      // 单词正文
+      dom.wordEn.textContent = word.en.toUpperCase();
+      dom.wordPhonetic.textContent = word.phonetic || "";
+      dom.wordZh.textContent = word.zh;
+      dom.wordExample.textContent = word.example || "";
+
+      // 边框常亮（警告档）
+      if (status.anim === "border-warn") {
+        dom.cardFront.classList.add("border-warn");
+        dom.cardBack.classList.add("border-warn");
+      } else {
+        dom.cardFront.classList.remove("border-warn");
+        dom.cardBack.classList.remove("border-warn");
+      }
+    }
+
+    /**
+     * 展示下一个单词：抽词 -> 渲染 -> 复位翻转 -> 自动发音。
+     */
+    function showNextWord() {
+      const next = pickNextWord();
+
+      // 通关判定：无剩余单词
+      if (next === null) {
+        renderVictoryScreen();
+        return;
+      }
+
+      // 隐藏通关画面（若存在）
+      hideVictoryScreen();
+
+      // 记录当前词与上一条
+      currentWord = next;
+      lastWordId = next.id;
+
+      // 复位卡片为正面
+      dom.flashcardInner.classList.remove("flipped");
+
+      // 渲染卡片
+      renderCard(next);
+
+      // 自动发音
+      if (state.preferences.autoPronounce) {
+        speakText(next.en);
+      }
+    }
+
+    /* ============================================================
+       六、通关画面
+       ============================================================ */
+
+    let victoryScreen = null;
+
+    function renderVictoryScreen() {
+      // 隐藏闪卡与控制台
+      dom.flashcardContainer.classList.add("hidden");
+      dom.actionBar.classList.add("hidden");
+
+      // 更新助手
+      dom.petAvatar.textContent = "🏆";
+      dom.petDialogue.textContent = "太强了！全部斩杀完毕，你就是单词界的战神！";
+
+      // 创建通关画面
+      if (!victoryScreen) {
+        victoryScreen = document.createElement("div");
+        victoryScreen.id = "victory-screen";
+        victoryScreen.innerHTML =
+          '<div class="victory-emoji">🏆</div>' +
+          '<div class="victory-title">所有单词已斩杀</div>' +
+          '<div class="victory-sub">你已经征服了全部词汇，点击右下角导入新单词继续挑战吧！</div>';
+        dom.leftStage.appendChild(victoryScreen);
+      }
+      victoryScreen.classList.remove("hidden");
+    }
+
+    function hideVictoryScreen() {
+      if (victoryScreen) {
+        victoryScreen.classList.add("hidden");
+      }
+      dom.flashcardContainer.classList.remove("hidden");
+      dom.actionBar.classList.remove("hidden");
+    }
+
+    /* ============================================================
+       七、右侧钉子户排行榜渲染
+       ============================================================ */
+
+    /**
+     * 渲染"死活记不住 Top 10"排行榜。
+     * 规则：filter(w => forgetCount > 0 && !isMastered)
+     *      按 forgetCount 降序 sort
+     *      截取前 10 slice(0,10)
+     *      点击任意项强制展示该词（跳过抽词）
+     */
+    function renderLeaderboard() {
+      const stubborn = state.words
+        .filter((w) => w.forgetCount > 0 && !w.isMastered)
+        .sort((a, b) => b.forgetCount - a.forgetCount)
+        .slice(0, 10);
+
+      // 清空旧列表
+      dom.stubbornList.innerHTML = "";
+
+      if (stubborn.length === 0) {
+        dom.sidebarEmpty.classList.remove("hidden");
+        return;
+      }
+      dom.sidebarEmpty.classList.add("hidden");
+
+      const fragment = document.createDocumentFragment();
+
+      for (const w of stubborn) {
+        const li = document.createElement("li");
+        li.className = "stubborn-item";
+
+        const wordSpan = document.createElement("span");
+        wordSpan.className = "stubborn-word";
+        wordSpan.textContent = w.en;
+
+        const metaSpan = document.createElement("span");
+        metaSpan.className = "stubborn-meta";
+
+        const countSpan = document.createElement("span");
+        countSpan.className = "stubborn-count";
+        countSpan.textContent = `忘 ${w.forgetCount} 次`;
+
+        metaSpan.appendChild(countSpan);
+        li.appendChild(wordSpan);
+        li.appendChild(metaSpan);
+
+        // 点击强制展示该词（跳过抽词）
+        li.addEventListener("click", () => {
+          showSpecificWord(w);
+        });
+
+        fragment.appendChild(li);
+      }
+
+      dom.stubbornList.appendChild(fragment);
+    }
+
+    /**
+     * 强制展示指定单词（跳过抽词算法）。
+     * @param {object} word 单词对象
+     */
+    function showSpecificWord(word) {
+      hideVictoryScreen();
+      currentWord = word;
+      lastWordId = word.id;
+      dom.flashcardInner.classList.remove("flipped");
+      renderCard(word);
+      if (state.preferences.autoPronounce) {
+        speakText(word.en);
+      }
+    }
+
+    /* ============================================================
+       八、用户交互状态转移（按钮处理器）
+       ============================================================ */
+
+    /**
+     * 【没记住】：forgetCount+1, seenCount+1, 同步, 重绘排行, 抽下一题
+     */
+    function handleForget() {
+      if (!currentWord) {
+        return;
+      }
+      currentWord.forgetCount += 1;
+      currentWord.seenCount += 1;
+      saveData();
+      renderLeaderboard();
+      playErrorSound();
+      showNextWord();
+    }
+
+    /**
+     * 【模糊】：仅 seenCount+1（forgetCount 不变），同步, 抽下一题
+     */
+    function handleBlur() {
+      if (!currentWord) {
+        return;
+      }
+      currentWord.seenCount += 1;
+      saveData();
+      showNextWord();
+    }
+
+    /**
+     * 【斩杀】：isMastered=true, 同步, 重绘排行, 抽下一题
+     */
+    function handleMaster() {
+      if (!currentWord) {
+        return;
+      }
+      currentWord.isMastered = true;
+      saveData();
+      renderLeaderboard();
+      playSuccessSound();
+      showNextWord();
+    }
+
+    /* ============================================================
+       九、浏览器原生 API 集成
+       ============================================================ */
+
+    /* ---------- 9.1 语音合成 (Web Speech API) ---------- */
+
+    /**
+     * 合成并朗读文本。
+     * @param {string} text 要朗读的文本
+     */
+    function speakText(text) {
+      if (!text || !("speechSynthesis" in window)) {
+        return;
+      }
+      // 防重叠：先截断上一条
+      window.speechSynthesis.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-US";
+      utterance.rate = 0.85; // 降速，适合初学者
+      utterance.pitch = 1.1; // 音调略高，可爱一点
+      window.speechSynthesis.speak(utterance);
+    }
+
+    /* ---------- 9.2 零资源合成音效 (Web Audio API) ---------- */
+
+    /**
+     * 懒初始化 AudioContext（需在用户首次交互后调用）。
+     * @returns {AudioContext} 音频上下文
+     */
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) {
+          return null;
+        }
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    /**
+     * 通用音效调度器：创建振荡器 + 增益包络。
+     * @param {string} type 波形类型 (sine | triangle | square)
+     * @param {number} startFreq 起始频率
+     * @param {number} endFreq 结束频率
+     * @param {number} duration 时长（秒）
+     * @param {number} startTime 起始时间（秒，相对当前上下文）
+     */
+    function scheduleTone(type, startFreq, endFreq, duration, startTime) {
+      const ctx = audioCtx;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(startFreq, startTime);
+      if (endFreq !== startFreq) {
+        osc.frequency.exponentialRampToValueAtTime(
+          Math.max(endFreq, 1),
+          startTime + duration
+        );
+      }
+
+      // 增益包络：快速起音，线性衰减
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.linearRampToValueAtTime(0.25, startTime + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    }
+
+    /**
+     * 翻卡音效：sine 波，0.1s，300Hz -> 600Hz。
+     */
+    function playFlipSound() {
+      if (!state.preferences.sfxEnabled) {
+        return;
+      }
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        return;
+      }
+      scheduleTone("sine", 300, 600, 0.1, ctx.currentTime);
+    }
+
+    /**
+     * 没记住音效：triangle 波，0.2s，200Hz -> 50Hz（"噗叽"）。
+     */
+    function playErrorSound() {
+      if (!state.preferences.sfxEnabled) {
+        return;
+      }
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        return;
+      }
+      scheduleTone("triangle", 200, 50, 0.2, ctx.currentTime);
+    }
+
+    /**
+     * 斩杀音效：square 波，两个短促音阶 440Hz -> 660Hz，共 0.3s。
+     */
+    function playSuccessSound() {
+      if (!state.preferences.sfxEnabled) {
+        return;
+      }
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        return;
+      }
+      const t0 = ctx.currentTime;
+      scheduleTone("square", 440, 440, 0.12, t0);
+      scheduleTone("square", 660, 660, 0.18, t0 + 0.12);
+    }
+
+    /* ============================================================
+       十、卡片翻转交互
+       ============================================================ */
+
+    function flipCard() {
+      dom.flashcardInner.classList.toggle("flipped");
+      playFlipSound();
+    }
+
+    /* ============================================================
+       十一、全键盘无障碍交互
+       ============================================================ */
+
+    let lastKeyTime = 0;
+    const KEY_DEBOUNCE_MS = 150;
+
+    /**
+     * 键盘事件处理器（带防抖 + 弹窗禁用）。
+     * @param {KeyboardEvent} e 键盘事件
+     */
+    function handleKeydown(e) {
+      // 导入弹窗显示时禁用全部快捷键
+      if (!dom.importModal.classList.contains("hidden")) {
+        return;
+      }
+
+      // 按键防抖
+      const now = Date.now();
+      if (now - lastKeyTime < KEY_DEBOUNCE_MS) {
+        return;
+      }
+
+      const key = e.key;
+
+      let handled = false;
+
+      if (key === " ") {
+        // 空格：翻转卡片
+        e.preventDefault();
+        flipCard();
+        handled = true;
+      } else if (key === "ArrowLeft") {
+        // 左：没记住
+        e.preventDefault();
+        dom.btnForget.click();
+        handled = true;
+      } else if (key === "ArrowDown") {
+        // 下：模糊
+        e.preventDefault();
+        dom.btnBlur.click();
+        handled = true;
+      } else if (key === "ArrowRight") {
+        // 右：斩杀
+        e.preventDefault();
+        dom.btnMaster.click();
+        handled = true;
+      }
+
+      if (handled) {
+        lastKeyTime = now;
+      }
+    }
+
+    /* ============================================================
+       十二、文本批量解析导入容错引擎
+       ============================================================ */
+
+    /**
+     * 解析 Textarea 中的批量文本，返回可入库的单词数组。
+     * 流水线：
+     *   1. 按行分割；
+     *   2. 正则 /[ \t\-—:：]+/ 动态分割，提取首位单词 + 末位释义；
+     *   3. 过滤脏数据（空行、长度 < 2）；
+     *   4. 去重（en 已存在则跳过）。
+     * @param {string} text 原始文本
+     * @returns {{ words: Array, skipped: number }} 解析结果
+     */
+    function parseImportText(text) {
+      const lines = text.split("\n");
+      const result = [];
+      let skipped = 0;
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        // 过滤空行
+        if (line.length === 0) {
+          continue;
+        }
+
+        // 动态分割（空白 / 制表符 / 短横 / 长横 / 冒号）
+        const parts = line.split(/[ \t\-—:：]+/).filter((p) => p.length > 0);
+        if (parts.length < 2) {
+          skipped++;
+          continue;
+        }
+
+        const en = parts[0].trim().toLowerCase();
+        const zh = parts.slice(1).join(" ").trim();
+
+        // 过滤长度 < 2 的单词行
+        if (en.length < 2) {
+          skipped++;
+          continue;
+        }
+
+        // 去重：en 已存在则跳过
+        const exists = state.words.some(
+          (w) => w.en.toLowerCase() === en.toLowerCase()
+        );
+        if (exists) {
+          skipped++;
+          continue;
+        }
+
+        result.push({
+          id: generateId(),
+          en,
+          phonetic: "",
+          zh,
+          example: "",
+          seenCount: 0,
+          forgetCount: 0,
+          isMastered: false,
+        });
+      }
+
+      return { words: result, skipped };
+    }
+
+    /**
+     * 提交导入：解析 -> 入库 -> 保存 -> 重绘 -> 提示。
+     */
+    function handleImport() {
+      const text = dom.importTextarea.value;
+      if (!text.trim()) {
+        alert("请输入要导入的单词内容！");
+        return;
+      }
+
+      const { words } = parseImportText(text);
+
+      if (words.length === 0) {
+        alert("没有解析到有效的新单词，请检查格式（每行：英文 释义）。");
+        return;
+      }
+
+      // 入库并保存
+      state.words = state.words.concat(words);
+      saveData();
+
+      // 清空输入框
+      dom.importTextarea.value = "";
+
+      // 关闭弹窗
+      closeImportModal();
+
+      // 重绘
+      renderLeaderboard();
+
+      // 若当前处于通关状态，恢复抽词
+      if (currentWord === null || currentWord.isMastered) {
+        showNextWord();
+      }
+
+      alert(`成功导入 ${words.length} 个新单词！`);
+    }
+
+    /* ============================================================
+       十三、导入弹窗控制
+       ============================================================ */
+
+    function openImportModal() {
+      dom.importModal.classList.remove("hidden");
+      dom.importTextarea.focus();
+    }
+
+    function closeImportModal() {
+      dom.importModal.classList.add("hidden");
+    }
+
+    /* ============================================================
+       十四、事件绑定
+       ============================================================ */
+
+    function bindEvents() {
+      // 闪卡点击翻转（正面区域）
+      dom.flashcardContainer.addEventListener("click", () => {
+        flipCard();
+      });
+
+      // 发音按钮：停止冒泡 + 发音
+      dom.btnPronounce.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (currentWord) {
+          speakText(currentWord.en);
+        }
+      });
+
+      // 操作按钮
+      dom.btnForget.addEventListener("click", handleForget);
+      dom.btnBlur.addEventListener("click", handleBlur);
+      dom.btnMaster.addEventListener("click", handleMaster);
+
+      // 导入按钮
+      dom.btnOpenImport.addEventListener("click", openImportModal);
+      dom.btnCancelImport.addEventListener("click", closeImportModal);
+      dom.btnSubmitImport.addEventListener("click", handleImport);
+
+      // 点击弹窗遮罩关闭
+      dom.importModal.querySelector(".modal-mask").addEventListener("click", closeImportModal);
+
+      // 键盘
+      window.addEventListener("keydown", handleKeydown);
+
+      // 首次点击任意位置恢复 AudioContext（自动播放限制）
+      const resumeAudioOnce = () => {
+        ensureAudioContext();
+        window.removeEventListener("pointerdown", resumeAudioOnce);
+        window.removeEventListener("keydown", resumeAudioOnce);
+      };
+      window.addEventListener("pointerdown", resumeAudioOnce);
+      window.addEventListener("keydown", resumeAudioOnce);
+
+      // 弹窗内按键 Esc 关闭
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !dom.importModal.classList.contains("hidden")) {
+          closeImportModal();
+        }
+      });
+    }
+
+    /* ============================================================
+       十五、应用初始化
+       ============================================================ */
+
+    function init() {
+      // 1. 加载数据（含冷启动注入）
+      loadData();
+
+      // 2. 绑定事件
+      bindEvents();
+
+      // 3. 渲染排行榜
+      renderLeaderboard();
+
+      // 4. 展示第一个单词
+      showNextWord();
+
+      console.info("[MemoPet] 初始化完成，词库数量：", state.words.length);
+    }
+
+    // 等待 DOM 就绪后启动
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
